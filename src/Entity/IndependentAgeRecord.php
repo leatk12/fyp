@@ -40,6 +40,7 @@ class IndependentAgeRecord
         'DLA' => 'dla',
         'Attendance Allowance' => 'attendance_allowance',
         'Council Tax Support' => 'council_tax_support',
+        'Universal Credit (UC)' => 'universal_credit',
     ];
 
     public const IMMIGRATION_CHOICES = [
@@ -99,14 +100,6 @@ class IndependentAgeRecord
         'Phone call' => 'phone_call',
     ];
 
-    public function __construct()
-    {
-        $this->uuid = Uuid::v4()->toRfc4122();
-        $this->actions = new ArrayCollection();
-        $this->benefits = [];
-        $this->permissions = [];
-    }
-
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -147,7 +140,7 @@ class IndependentAgeRecord
     private ?string $phone = null;
 
     #[ORM\Column(length: 255, nullable: true)]
-    #[Assert\Email(allowNull: true)]
+    #[Assert\Email]
     private ?string $email = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
@@ -189,90 +182,339 @@ class IndependentAgeRecord
     #[ORM\Column(type: Types::JSON, nullable: true)]
     private ?array $permissions = [];
 
-    /**
-     * @var Collection<int, IndependentAgeAction>
-     */
-    #[ORM\OneToMany(mappedBy: 'record', targetEntity: IndependentAgeAction::class, cascade: ['persist'], orphanRemoval: true)]
+    /** @var Collection<int, IndependentAgeAction> */
+    #[ORM\OneToMany(
+        mappedBy: 'record',
+        targetEntity: IndependentAgeAction::class,
+        cascade: ['persist'],
+        orphanRemoval: true
+    )]
     #[ORM\OrderBy(['date' => 'DESC', 'id' => 'DESC'])]
     private Collection $actions;
 
-    public function getId(): ?int { return $this->id; }
+    public function __construct()
+    {
+        $this->uuid = Uuid::v4()->toRfc4122();
+        $this->actions = new ArrayCollection();
+        $this->benefits = [];
+        $this->permissions = [];
+    }
 
-    public function getUuid(): ?string { return $this->uuid; }
-    public function setUuid(string $uuid): self { $this->uuid = $uuid; return $this; }
+    public function getId(): ?int
+    {
+        return $this->id;
+    }
 
-    public function getDate(): ?\DateTimeInterface { return $this->date; }
-    public function setDate(\DateTimeInterface $date): self { $this->date = $date; return $this; }
+    public function getUuid(): ?string
+    {
+        return $this->uuid;
+    }
 
-    public function getFullName(): ?string { return $this->fullName; }
-    public function setFullName(string $fullName): self { $this->fullName = $fullName; return $this; }
+    public function setUuid(string $uuid): self
+    {
+        $this->uuid = $uuid;
 
-    public function getAge(): ?int { return $this->age; }
-    public function setAge(int $age): self { $this->age = $age; return $this; }
+        return $this;
+    }
 
-    public function getGender(): ?string { return $this->gender; }
-    public function setGender(?string $gender): self { $this->gender = $gender; return $this; }
+    public function getDate(): ?\DateTimeInterface
+    {
+        return $this->date;
+    }
 
-    public function getHeardAbout(): ?string { return $this->heardAbout; }
-    public function setHeardAbout(?string $heardAbout): self { $this->heardAbout = $heardAbout; return $this; }
+    public function setDate(\DateTimeInterface $date): self
+    {
+        $this->date = $date;
 
-    public function getStreetAddress(): ?string { return $this->streetAddress; }
-    public function setStreetAddress(?string $streetAddress): self { $this->streetAddress = $streetAddress; return $this; }
+        return $this;
+    }
 
-    public function getWard(): ?string { return $this->ward; }
-    public function setWard(?string $ward): self { $this->ward = $ward; return $this; }
+    public function getFullName(): ?string
+    {
+        return $this->fullName;
+    }
 
-    public function getPostcode(): ?string { return $this->postcode; }
-    public function setPostcode(?string $postcode): self { $this->postcode = $postcode; return $this; }
+    public function setFullName(string $fullName): self
+    {
+        $this->fullName = $fullName;
 
-    public function getPhone(): ?string { return $this->phone; }
-    public function setPhone(?string $phone): self { $this->phone = $phone; return $this; }
+        return $this;
+    }
 
-    public function getEmail(): ?string { return $this->email; }
-    public function setEmail(?string $email): self { $this->email = $email; return $this; }
+    public function getAge(): ?int
+    {
+        return $this->age;
+    }
 
-    public function getAdditionalNeeds(): ?string { return $this->additionalNeeds; }
-    public function setAdditionalNeeds(?string $additionalNeeds): self { $this->additionalNeeds = $additionalNeeds; return $this; }
+    public function setAge(int $age): self
+    {
+        $this->age = $age;
 
-    public function getBenefits(): ?array { return $this->benefits; }
-    public function setBenefits(?array $benefits): self { $this->benefits = $benefits ?? []; return $this; }
+        return $this;
+    }
 
-    public function getImmigrationStatus(): ?string { return $this->immigrationStatus; }
-    public function setImmigrationStatus(?string $immigrationStatus): self { $this->immigrationStatus = $immigrationStatus; return $this; }
+    public function getGender(): ?string
+    {
+        return $this->gender;
+    }
 
-    public function getStatusDescribe(): ?string { return $this->statusDescribe; }
-    public function setStatusDescribe(?string $statusDescribe): self { $this->statusDescribe = $statusDescribe; return $this; }
+    public function setGender(?string $gender): self
+    {
+        $this->gender = $gender;
 
-    public function isEnglishFirstLanguage(): ?bool { return $this->isEnglishFirstLanguage; }
-    public function setIsEnglishFirstLanguage(?bool $isEnglishFirstLanguage): self { $this->isEnglishFirstLanguage = $isEnglishFirstLanguage; return $this; }
+        return $this;
+    }
 
-    public function getFirstLanguage(): ?string { return $this->firstLanguage; }
-    public function setFirstLanguage(?string $firstLanguage): self { $this->firstLanguage = $firstLanguage; return $this; }
+    public function getHeardAbout(): ?string
+    {
+        return $this->heardAbout;
+    }
 
-    public function getHousing(): ?string { return $this->housing; }
-    public function setHousing(?string $housing): self { $this->housing = $housing; return $this; }
+    public function setHeardAbout(?string $heardAbout): self
+    {
+        $this->heardAbout = $heardAbout;
 
-    public function getHousingOther(): ?string { return $this->housingOther; }
-    public function setHousingOther(?string $housingOther): self { $this->housingOther = $housingOther; return $this; }
+        return $this;
+    }
 
-    public function hasCaringResponsibilities(): ?bool { return $this->caringResponsibilities; }
-    public function setCaringResponsibilities(?bool $caringResponsibilities): self { $this->caringResponsibilities = $caringResponsibilities; return $this; }
+    public function getStreetAddress(): ?string
+    {
+        return $this->streetAddress;
+    }
 
-    public function hasLongTermConditionDisability(): ?bool { return $this->longTermConditionDisability; }
-    public function setLongTermConditionDisability(?bool $longTermConditionDisability): self { $this->longTermConditionDisability = $longTermConditionDisability; return $this; }
+    public function setStreetAddress(?string $streetAddress): self
+    {
+        $this->streetAddress = $streetAddress;
 
-    public function getEthnicity(): ?string { return $this->ethnicity; }
-    public function setEthnicity(?string $ethnicity): self { $this->ethnicity = $ethnicity; return $this; }
+        return $this;
+    }
 
-    public function getEthnicityOther(): ?string { return $this->ethnicityOther; }
-    public function setEthnicityOther(?string $ethnicityOther): self { $this->ethnicityOther = $ethnicityOther; return $this; }
+    public function getWard(): ?string
+    {
+        return $this->ward;
+    }
 
-    public function getPermissions(): ?array { return $this->permissions; }
-    public function setPermissions(?array $permissions): self { $this->permissions = $permissions ?? []; return $this; }
+    public function setWard(?string $ward): self
+    {
+        $this->ward = $ward;
+
+        return $this;
+    }
+
+    public function getPostcode(): ?string
+    {
+        return $this->postcode;
+    }
+
+    public function setPostcode(?string $postcode): self
+    {
+        $this->postcode = $postcode;
+
+        return $this;
+    }
+
+    public function getPhone(): ?string
+    {
+        return $this->phone;
+    }
+
+    public function setPhone(?string $phone): self
+    {
+        $this->phone = $phone;
+
+        return $this;
+    }
+
+    public function getEmail(): ?string
+    {
+        return $this->email;
+    }
+
+    public function setEmail(?string $email): self
+    {
+        $this->email = $email;
+
+        return $this;
+    }
+
+    public function getAdditionalNeeds(): ?string
+    {
+        return $this->additionalNeeds;
+    }
+
+    public function setAdditionalNeeds(?string $additionalNeeds): self
+    {
+        $this->additionalNeeds = $additionalNeeds;
+
+        return $this;
+    }
+
+    public function getBenefits(): ?array
+    {
+        return $this->benefits;
+    }
+
+    public function setBenefits(?array $benefits): self
+    {
+        $this->benefits = $benefits ?? [];
+
+        return $this;
+    }
 
     /**
-     * @return Collection<int, IndependentAgeAction>
+     * Return readable names for the stored benefit codes.
+     * Unrecognised historical values are displayed unchanged.
+     *
+     * @return string[]
      */
+    public function getBenefitLabels(): array
+    {
+        $labelsByValue = array_flip(self::BENEFIT_CHOICES);
+        $labels = [];
+
+        foreach ($this->benefits ?? [] as $benefit) {
+            $labels[] = $labelsByValue[$benefit] ?? $benefit;
+        }
+
+        return $labels;
+    }
+
+    public function getImmigrationStatus(): ?string
+    {
+        return $this->immigrationStatus;
+    }
+
+    public function setImmigrationStatus(?string $immigrationStatus): self
+    {
+        $this->immigrationStatus = $immigrationStatus;
+
+        return $this;
+    }
+
+    public function getStatusDescribe(): ?string
+    {
+        return $this->statusDescribe;
+    }
+
+    public function setStatusDescribe(?string $statusDescribe): self
+    {
+        $this->statusDescribe = $statusDescribe;
+
+        return $this;
+    }
+
+    public function isEnglishFirstLanguage(): ?bool
+    {
+        return $this->isEnglishFirstLanguage;
+    }
+
+    public function setIsEnglishFirstLanguage(
+        ?bool $isEnglishFirstLanguage
+    ): self {
+        $this->isEnglishFirstLanguage = $isEnglishFirstLanguage;
+
+        return $this;
+    }
+
+    public function getFirstLanguage(): ?string
+    {
+        return $this->firstLanguage;
+    }
+
+    public function setFirstLanguage(?string $firstLanguage): self
+    {
+        $this->firstLanguage = $firstLanguage;
+
+        return $this;
+    }
+
+    public function getHousing(): ?string
+    {
+        return $this->housing;
+    }
+
+    public function setHousing(?string $housing): self
+    {
+        $this->housing = $housing;
+
+        return $this;
+    }
+
+    public function getHousingOther(): ?string
+    {
+        return $this->housingOther;
+    }
+
+    public function setHousingOther(?string $housingOther): self
+    {
+        $this->housingOther = $housingOther;
+
+        return $this;
+    }
+
+    public function hasCaringResponsibilities(): ?bool
+    {
+        return $this->caringResponsibilities;
+    }
+
+    public function setCaringResponsibilities(
+        ?bool $caringResponsibilities
+    ): self {
+        $this->caringResponsibilities = $caringResponsibilities;
+
+        return $this;
+    }
+
+    public function hasLongTermConditionDisability(): ?bool
+    {
+        return $this->longTermConditionDisability;
+    }
+
+    public function setLongTermConditionDisability(
+        ?bool $longTermConditionDisability
+    ): self {
+        $this->longTermConditionDisability = $longTermConditionDisability;
+
+        return $this;
+    }
+
+    public function getEthnicity(): ?string
+    {
+        return $this->ethnicity;
+    }
+
+    public function setEthnicity(?string $ethnicity): self
+    {
+        $this->ethnicity = $ethnicity;
+
+        return $this;
+    }
+
+    public function getEthnicityOther(): ?string
+    {
+        return $this->ethnicityOther;
+    }
+
+    public function setEthnicityOther(?string $ethnicityOther): self
+    {
+        $this->ethnicityOther = $ethnicityOther;
+
+        return $this;
+    }
+
+    public function getPermissions(): ?array
+    {
+        return $this->permissions;
+    }
+
+    public function setPermissions(?array $permissions): self
+    {
+        $this->permissions = $permissions ?? [];
+
+        return $this;
+    }
+
+    /** @return Collection<int, IndependentAgeAction> */
     public function getActions(): Collection
     {
         return $this->actions;
