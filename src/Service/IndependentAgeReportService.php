@@ -75,9 +75,8 @@ final class IndependentAgeReportService
 
         /*
          * One row per registration record.
-         *
-         * Action counts are aggregated before joining, so repeat
-         * appointments do not duplicate registration counts.
+         * Actions are counted before joining to avoid multiplying
+         * registration and unique-person counts.
          */
         $sql = <<<SQL
             SELECT
@@ -102,28 +101,33 @@ final class IndependentAgeReportService
                 OR activity.person_id IS NOT NULL
             SQL;
 
-        $params = [
-            'flag_start' => $start->format('Y-m-d'),
-            'flag_end' => $end->format('Y-m-d'),
-            'action_start' => $start->format('Y-m-d'),
-            'action_end' => $end->format('Y-m-d'),
-            'registration_start' => $start->format('Y-m-d'),
-            'registration_end' => $end->format('Y-m-d'),
-        ];
-
         $demographics = $this->buildDemographics(
-            $db->iterateAssociative($sql, $params)
+            $db->iterateAssociative($sql, [
+                'flag_start' => $start->format('Y-m-d'),
+                'flag_end' => $end->format('Y-m-d'),
+                'action_start' => $start->format('Y-m-d'),
+                'action_end' => $end->format('Y-m-d'),
+                'registration_start' => $start->format('Y-m-d'),
+                'registration_end' => $end->format('Y-m-d'),
+            ])
         );
 
         /*
-         * Financial totals use the action date.
+         * Headline counts are obtained independently from the
+         * demographic row totals.
          *
-         * SUM is performed by the database on the decimal column.
-         * Unclassified amounts are excluded from Income/Savings totals
-         * and reported separately.
+         * Financial totals use the action date and are summed
+         * by the database using the decimal outcome column.
          */
         $totalsSql = <<<SQL
             SELECT
+                (
+                    SELECT COUNT(*)
+                    FROM $recordTable
+                    WHERE $recordDate
+                        BETWEEN :registration_start AND :registration_end
+                ) AS registration_count,
+
                 COUNT(*) AS action_count,
                 COUNT(DISTINCT $recordJoin) AS people_count,
 
@@ -191,6 +195,8 @@ final class IndependentAgeReportService
         $totals = $db->fetchAssociative($totalsSql, [
             'start' => $start->format('Y-m-d'),
             'end' => $end->format('Y-m-d'),
+            'registration_start' => $start->format('Y-m-d'),
+            'registration_end' => $end->format('Y-m-d'),
         ]);
 
         if ($totals === false) {
@@ -199,22 +205,44 @@ final class IndependentAgeReportService
             );
         }
 
-        return [
-            'registrations' => $demographics['totals']['registrations'],
+        $expected = [
+            'registrations' => (int) $totals['registration_count'],
             'actions' => (int) $totals['action_count'],
             'people' => (int) $totals['people_count'],
+        ];
+
+        $sections = $this->reconcileSections(
+            $demographics['sections'],
+            $expected
+        );
+
+        return [
+            'registrations' => $expected['registrations'],
+            'actions' => $expected['actions'],
+            'people' => $expected['people'],
+
             'income' => $this->formatMoney(
                 (string) $totals['income']
             ),
+
             'savings' => $this->formatMoney(
                 (string) $totals['savings']
             ),
+
             'unclassified' => $this->formatMoney(
                 (string) $totals['unclassified']
             ),
+
             'unclassifiedCount' => (int) $totals['unclassified_count'],
             'missingAmountCount' => (int) $totals['missing_amount_count'],
-            'sections' => $demographics['sections'],
+
+            'sections' => $sections,
+
+            'mismatchCount' => count(array_filter(
+                $sections,
+                static fn (array $section): bool =>
+                $section['hasMismatch']
+            )),
         ];
     }
 
@@ -334,6 +362,11 @@ final class IndependentAgeReportService
                 'title' => $definition['title'],
                 'multiple' => !empty($definition['multiple']),
                 'rows' => $rows,
+                'coverage' => [
+                    'registrations' => 0,
+                    'actions' => 0,
+                    'people' => 0,
+                ],
             ];
         }
 
@@ -356,6 +389,16 @@ final class IndependentAgeReportService
                     $definition
                 );
 
+                /*
+                 * Count category coverage once per record,
+                 * regardless of the number of selected options.
+                 */
+                if ($labels !== []) {
+                    foreach ($weights as $cohort => $count) {
+                        $sections[$field]['coverage'][$cohort] += $count;
+                    }
+                }
+
                 foreach ($labels as $label) {
                     $sections[$field]['rows'][$label] ??= [
                         'registrations' => 0,
@@ -374,6 +417,72 @@ final class IndependentAgeReportService
             'totals' => $totals,
             'sections' => array_values($sections),
         ];
+    }
+
+    private function reconcileSections(
+        array $sections,
+        array $expected
+    ): array {
+        foreach ($sections as &$section) {
+            $rowTotals = [
+                'registrations' => 0,
+                'actions' => 0,
+                'people' => 0,
+            ];
+
+            foreach ($section['rows'] as $counts) {
+                foreach ($rowTotals as $cohort => $unused) {
+                    $rowTotals[$cohort] += (int) $counts[$cohort];
+                }
+            }
+
+            $additionalSelections = [
+                'registrations' => 0,
+                'actions' => 0,
+                'people' => 0,
+            ];
+
+            $reconciledTotals = $rowTotals;
+
+            if ($section['multiple']) {
+                foreach ($rowTotals as $cohort => $total) {
+                    $additionalSelections[$cohort] = max(
+                        0,
+                        $total - $section['coverage'][$cohort]
+                    );
+
+                    $reconciledTotals[$cohort] =
+                        $total - $additionalSelections[$cohort];
+                }
+            }
+
+            $section['rowTotals'] = $rowTotals;
+            $section['additionalSelections'] = $additionalSelections;
+            $section['reconciledTotals'] = $reconciledTotals;
+            $section['checks'] = [];
+            $section['hasMismatch'] = false;
+
+            foreach ($expected as $cohort => $expectedCount) {
+                $difference =
+                    $reconciledTotals[$cohort] - $expectedCount;
+
+                $mismatch = $difference !== 0;
+
+                $section['checks'][$cohort] = [
+                    'actual' => $reconciledTotals[$cohort],
+                    'expected' => $expectedCount,
+                    'difference' => $difference,
+                    'mismatch' => $mismatch,
+                ];
+
+                $section['hasMismatch'] =
+                    $section['hasMismatch'] || $mismatch;
+            }
+        }
+
+        unset($section);
+
+        return $sections;
     }
 
     private function labelsFor(
@@ -471,8 +580,8 @@ final class IndependentAgeReportService
     }
 
     /*
-     * Format the database's decimal result without converting
-     * the monetary amount to a floating-point number.
+     * Format database decimal totals without converting money
+     * to floating-point numbers.
      */
     private function formatMoney(string $amount): string
     {

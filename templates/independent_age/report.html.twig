@@ -11,6 +11,10 @@
             text-align: right;
         }
 
+        .report-section {
+            scroll-margin-top: 20px;
+        }
+
         @media print {
             .navbar,
             .offcanvas,
@@ -39,6 +43,10 @@
 
             .report-table thead {
                 display: table-header-group;
+            }
+
+            .report-table tfoot {
+                display: table-row-group;
             }
         }
     </style>
@@ -115,6 +123,12 @@
     {% endif %}
 
     {% if report is not null %}
+        {% set cohorts = {
+            registrations: 'New registrations',
+            actions: 'Actions',
+            people: 'Unique people supported'
+        } %}
+
         <p class="mb-1">
             <strong>Period:</strong>
             {{ start|date('d/m/Y') }}
@@ -189,13 +203,30 @@
                     </li>
 
                     <li>
-                        Missing answers are shown separately. Reports reflect
-                        records and actions currently held in the system.
+                        Missing answers are shown separately and included
+                        in the totals.
+                    </li>
+
+                    <li>
+                        Reports reflect records and actions currently held
+                        in the system.
                     </li>
 
                     <li>
                         Outcome amounts are added as entered; they are not
                         annualised or adjusted for frequency.
+                    </li>
+
+                    <li>
+                        Each category's new registration total should match
+                        the headline new registration count. The same applies
+                        separately to actions and unique people supported.
+                    </li>
+
+                    <li>
+                        Multiple-selection categories show selection totals
+                        and reconciled totals. The reconciled totals count
+                        each registration, action or supported person once.
                     </li>
                 </ul>
             </div>
@@ -227,26 +258,135 @@
             </div>
         {% endif %}
 
+        <h2 class="h3 mt-4">Category totals check</h2>
+
+        <p>
+            Every category should account for
+            <strong>{{ report.registrations }}</strong>
+            new registrations,
+            <strong>{{ report.actions }}</strong>
+            actions and
+            <strong>{{ report.people }}</strong>
+            unique people supported.
+
+            Each column is checked against its own headline total.
+        </p>
+
+        {% if report.mismatchCount > 0 %}
+            <div class="alert alert-danger" role="alert">
+                <strong>
+                    {{ report.mismatchCount }}
+                    {{ report.mismatchCount == 1
+                    ? 'category has'
+                    : 'categories have' }}
+                    a different total.
+                </strong>
+
+                Review the highlighted counts below.
+                Click a category name to jump to its breakdown.
+            </div>
+        {% else %}
+            <div class="alert alert-success" role="status">
+                <strong>
+                    All category totals match their headline totals.
+                </strong>
+
+                This checks counting consistency; it does not mean every
+                demographic answer is complete.
+            </div>
+        {% endif %}
+
+        <div class="table-responsive mb-3">
+            <table class="table table-sm table-bordered report-table">
+                <thead class="table-light">
+                <tr>
+                    <th scope="col">Category</th>
+                    <th scope="col">New registrations</th>
+                    <th scope="col">Actions</th>
+                    <th scope="col">Unique people supported</th>
+                    <th scope="col">Result</th>
+                </tr>
+                </thead>
+
+                <tbody>
+                {% for section in report.sections %}
+                    <tr>
+                        <th scope="row">
+                            <a href="#report-category-{{ loop.index }}">
+                                {{ section.title }}
+                            </a>
+                        </th>
+
+                        {% for key, label in cohorts %}
+                            {% set check = attribute(section.checks, key) %}
+
+                            <td class="{{ check.mismatch
+                            ? 'table-danger'
+                            : '' }}">
+
+                                {{ check.actual }} / {{ check.expected }}
+
+                                {% if check.mismatch %}
+                                    <div class="small fw-bold">
+                                        Difference:
+                                        {{ check.difference > 0 ? '+' : '' }}{{ check.difference }}
+                                    </div>
+                                {% endif %}
+                            </td>
+                        {% endfor %}
+
+                        <td class="{{ section.hasMismatch
+                        ? 'table-danger'
+                        : 'table-success' }}">
+
+                            {% if section.hasMismatch %}
+                                <strong>Mismatch — review</strong>
+                            {% else %}
+                                Matches
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <p class="small text-muted mb-4">
+            Summary cells show <strong>counted / expected</strong>.
+            A negative difference means fewer items were counted;
+            a positive difference means more were counted.
+            Multiple-selection categories use reconciled totals.
+        </p>
+
         <h2 class="h3 mt-4">Demographic breakdowns</h2>
 
         <p class="text-muted">
-            Column totals:
+            Expected column totals:
             {{ report.registrations }} new registrations,
             {{ report.actions }} actions,
             {{ report.people }} unique people supported.
         </p>
 
         {% for section in report.sections %}
-            <section class="report-section mb-4">
-                <h2 class="h5">{{ section.title }}</h2>
+            <section id="report-category-{{ loop.index }}"
+                     class="report-section mb-4">
+
+                <h2 class="h5">
+                    {{ section.title }}
+                </h2>
 
                 {% if section.multiple %}
                     <p class="small text-muted">
-                        Multiple selections are allowed. A person or action
-                        can appear in more than one row, so these row counts
-                        can exceed the column totals. No selection does not
-                        establish that someone receives no benefits or
-                        refused contact.
+                        Multiple selections are allowed, so the sum of the
+                        category rows can exceed the number of registrations,
+                        actions or people.
+
+                        The reconciled total subtracts additional selections
+                        so each registration, action or supported person is
+                        counted once.
+
+                        No selection does not establish that someone receives
+                        no benefits or refused contact.
                     </p>
                 {% endif %}
 
@@ -274,6 +414,105 @@
                             </tr>
                         {% endfor %}
                         </tbody>
+
+                        <tfoot>
+                        <tr class="table-light fw-bold">
+                            <th scope="row">
+                                {% if section.multiple %}
+                                    Total selections (sum of rows)
+                                {% else %}
+                                    Total (sum of rows)
+                                {% endif %}
+                            </th>
+
+                            <td>
+                                {{ section.rowTotals.registrations }}
+                            </td>
+
+                            <td>
+                                {{ section.rowTotals.actions }}
+                            </td>
+
+                            <td>
+                                {{ section.rowTotals.people }}
+                            </td>
+                        </tr>
+
+                        {% if section.multiple %}
+                            <tr>
+                                <th scope="row" class="fw-normal">
+                                    Additional selections beyond the first
+                                </th>
+
+                                <td>
+                                    {{ section.additionalSelections.registrations }}
+                                </td>
+
+                                <td>
+                                    {{ section.additionalSelections.actions }}
+                                </td>
+
+                                <td>
+                                    {{ section.additionalSelections.people }}
+                                </td>
+                            </tr>
+
+                            <tr class="table-light fw-bold">
+                                <th scope="row">
+                                    Reconciled total (each counted once)
+                                </th>
+
+                                <td>
+                                    {{ section.reconciledTotals.registrations }}
+                                </td>
+
+                                <td>
+                                    {{ section.reconciledTotals.actions }}
+                                </td>
+
+                                <td>
+                                    {{ section.reconciledTotals.people }}
+                                </td>
+                            </tr>
+                        {% endif %}
+
+                        <tr class="table-light">
+                            <th scope="row">
+                                Expected from headline totals
+                            </th>
+
+                            {% for key, label in cohorts %}
+                                {% set check = attribute(section.checks, key) %}
+
+                                <td>{{ check.expected }}</td>
+                            {% endfor %}
+                        </tr>
+
+                        <tr>
+                            <th scope="row">
+                                Difference (counted minus expected)
+                            </th>
+
+                            {% for key, label in cohorts %}
+                                {% set check = attribute(section.checks, key) %}
+
+                                <td class="{{ check.mismatch
+                                ? 'table-danger'
+                                : 'table-success' }}">
+
+                                    <strong>
+                                        {{ check.difference > 0 ? '+' : '' }}{{ check.difference }}
+                                    </strong>
+
+                                    <div class="small">
+                                        {{ check.mismatch
+                                        ? 'Mismatch'
+                                        : 'Matches' }}
+                                    </div>
+                                </td>
+                            {% endfor %}
+                        </tr>
+                        </tfoot>
                     </table>
                 </div>
             </section>
