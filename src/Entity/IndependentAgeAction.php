@@ -21,11 +21,10 @@ class IndependentAgeAction
         'Not recorded' => 'not_recorded',
     ];
 
-    public function __construct()
-    {
-        $this->uuid = Uuid::v4()->toRfc4122();
-        $this->date = new \DateTimeImmutable('today');
-    }
+    public const OUTCOME_TYPE_CHOICES = [
+        'Income' => 'income',
+        'Savings' => 'savings',
+    ];
 
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -35,7 +34,10 @@ class IndependentAgeAction
     #[ORM\Column(length: 36, unique: true)]
     private ?string $uuid = null;
 
-    #[ORM\ManyToOne(targetEntity: IndependentAgeRecord::class, inversedBy: 'actions')]
+    #[ORM\ManyToOne(
+        targetEntity: IndependentAgeRecord::class,
+        inversedBy: 'actions'
+    )]
     #[ORM\JoinColumn(nullable: false, onDelete: 'CASCADE')]
     private ?IndependentAgeRecord $record = null;
 
@@ -53,29 +55,132 @@ class IndependentAgeAction
     #[Assert\NotBlank]
     private ?string $action = null;
 
-    #[ORM\Column(type: Types::DECIMAL, precision: 10, scale: 2, nullable: true)]
+    #[ORM\Column(
+        type: Types::DECIMAL,
+        precision: 10,
+        scale: 2,
+        nullable: true
+    )]
     private ?string $outcome = null;
 
-    public function getId(): ?int { return $this->id; }
+    #[ORM\Column(name: 'outcome_type', length: 20, nullable: true)]
+    #[Assert\Choice(choices: ['income', 'savings'])]
+    private ?string $outcomeType = null;
 
-    public function getUuid(): ?string { return $this->uuid; }
-    public function setUuid(string $uuid): self { $this->uuid = $uuid; return $this; }
+    public function __construct()
+    {
+        $this->uuid = Uuid::v4()->toRfc4122();
+        $this->date = new \DateTimeImmutable('today');
+    }
 
-    public function getRecord(): ?IndependentAgeRecord { return $this->record; }
-    public function setRecord(?IndependentAgeRecord $record): self { $this->record = $record; return $this; }
+    public function getId(): ?int
+    {
+        return $this->id;
+    }
 
-    public function getDate(): ?\DateTimeImmutable { return $this->date; }
-    public function setDate(\DateTimeImmutable $date): self { $this->date = $date; return $this; }
+    public function getUuid(): ?string
+    {
+        return $this->uuid;
+    }
 
-    public function getActionLocation(): ?string { return $this->actionLocation; }
-    public function setActionLocation(?string $actionLocation): self { $this->actionLocation = $actionLocation; return $this; }
+    public function setUuid(string $uuid): self
+    {
+        $this->uuid = $uuid;
 
-    public function getActionLocationOther(): ?string { return $this->actionLocationOther; }
-    public function setActionLocationOther(?string $actionLocationOther): self { $this->actionLocationOther = $actionLocationOther; return $this; }
+        return $this;
+    }
 
-    public function getAction(): ?string { return $this->action; }
-    public function setAction(string $action): self { $this->action = $action; return $this; }
+    public function getRecord(): ?IndependentAgeRecord
+    {
+        return $this->record;
+    }
 
-    public function getOutcome(): ?string { return $this->outcome; }
-    public function setOutcome(?string $outcome): self { $this->outcome = $outcome; return $this; }
+    public function setRecord(?IndependentAgeRecord $record): self
+    {
+        $this->record = $record;
+
+        return $this;
+    }
+
+    public function getDate(): ?\DateTimeImmutable
+    {
+        return $this->date;
+    }
+
+    public function setDate(\DateTimeImmutable $date): self
+    {
+        $this->date = $date;
+
+        return $this;
+    }
+
+    public function getActionLocation(): ?string
+    {
+        return $this->actionLocation;
+    }
+
+    public function setActionLocation(?string $actionLocation): self
+    {
+        $this->actionLocation = $actionLocation;
+
+        return $this;
+    }
+
+    public function getActionLocationOther(): ?string
+    {
+        return $this->actionLocationOther;
+    }
+
+    public function setActionLocationOther(
+        ?string $actionLocationOther
+    ): self {
+        $this->actionLocationOther = $actionLocationOther;
+
+        return $this;
+    }
+
+    public function getAction(): ?string
+    {
+        return $this->action;
+    }
+
+    public function setAction(string $action): self
+    {
+        $this->action = $action;
+
+        return $this;
+    }
+
+    public function getOutcome(): ?string
+    {
+        return $this->outcome;
+    }
+
+    public function setOutcome(?string $outcome): self
+    {
+        $this->outcome = $outcome;
+
+        return $this;
+    }
+
+    public function getOutcomeType(): ?string
+    {
+        return $this->outcomeType;
+    }
+
+    public function setOutcomeType(?string $outcomeType): self
+    {
+        $this->outcomeType = $outcomeType;
+
+        return $this;
+    }
+
+    public function getOutcomeTypeLabel(): string
+    {
+        return match ($this->outcomeType) {
+            'income' => 'Income',
+            'savings' => 'Savings',
+            default => 'Not recorded',
+        };
+    }
 }

@@ -15,6 +15,91 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 #[ORM\Table(name: 'hub_record')]
 class HubRecord
 {
+    public const WARD_OPTIONS = [
+        'Ancoats and Beswick',
+        'Ardwick',
+        'Baguley',
+        'Brooklands',
+        'Burnage',
+        'Charlestown',
+        'Cheetham',
+        'Chorlton',
+        'Chorlton Park',
+        'Clayton and Openshaw',
+        'Crumpsall',
+        'Deansgate',
+        'Didsbury East',
+        'Didsbury West',
+        'Fallowfield',
+        'Gorton and Abbey Hey',
+        'Harpurhey',
+        'Higher Blackley',
+        'Hulme',
+        'Levenshulme',
+        'Longsight',
+        'Miles Platting and Newton Heath',
+        'Moss Side',
+        'Moston',
+        'Northenden',
+        'Old Moat',
+        'Piccadilly',
+        'Rusholme',
+        'Sharston',
+        'Whalley Range',
+        'Withington',
+        'Woodhouse Park',
+        'Prefer not to say',
+        'Unknown',
+        'Non-Manchester',
+    ];
+
+    public const ETHNICITY_OPTIONS = [
+        'Arab',
+        'Asian, Asian British, or Asian Welsh: Bangladeshi',
+        'Asian, Asian British, or Asian Welsh: Chinese',
+        'Asian, Asian British, or Asian Welsh: Indian',
+        'Asian, Asian British, or Asian Welsh: Pakistani',
+        'Asian, Asian British, or Asian Welsh: Other Asian',
+
+        'Black, Black British, Black Welsh, Caribbean or African: Caribbean',
+        'Black, Black British, Black Welsh, Caribbean or African: African',
+        'Black, Black British, Black Welsh, Caribbean or African: Afro-Latin American',
+        'Black, Black British, Black Welsh, Caribbean or African: Other Black',
+
+        'Latin American: Indigenous/Andean/With Indigenous heritage from Abya Yala',
+        'Latin American: Mestizo/Mixed Latin American',
+
+        'Mixed or Multiple ethnic groups: White and Asian',
+        'Mixed or Multiple ethnic groups: White and Black African',
+        'Mixed or Multiple ethnic groups: White and Black Caribbean',
+        'Mixed or Multiple ethnic groups: Other Mixed or Multiple Ethnic Groups',
+
+        'White: English, Welsh, Scottish, Northern Irish or British',
+        'White: Eastern European',
+        'White: Irish',
+        'White: Gypsy or Irish Traveller',
+        'White: Roma',
+        'White: Other White',
+
+        'Other ethnic Group',
+        'Prefer Not To Say',
+        'Unknown',
+    ];
+
+    public const DISABILITY_OPTIONS = [
+        'Prefer not to say',
+        'Unknown',
+        'No health condition',
+        'Long-standing illness or health condition',
+        'Mental health',
+        'Physical/mobility',
+        'Learning difficulty',
+        'Neurodivergence',
+        'Hearing impairment',
+        'Visual impairment',
+        'Not listed',
+    ];
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
@@ -22,6 +107,14 @@ class HubRecord
 
     #[ORM\Column(length: 36, unique: true)]
     private string $uuid;
+
+    #[ORM\Column(length: 255, nullable: true)]
+    #[Assert\Length(max: 255)]
+    public ?string $ethnicity = null;
+
+    #[ORM\Column(length: 120, nullable: true)]
+    #[Assert\Length(max: 120)]
+    public ?string $disability = null;
 
     #[ORM\Column(type: Types::DATE_IMMUTABLE)]
     #[Assert\NotNull]
@@ -44,6 +137,10 @@ class HubRecord
     #[Assert\Length(max: 255)]
     public ?string $streetAddress = null;
 
+    /*
+     * The existing town column stores the selected ward.
+     * Keeping its mapping preserves existing records.
+     */
     #[ORM\Column(length: 120, nullable: true)]
     #[Assert\Length(max: 120)]
     public ?string $town = null;
@@ -152,7 +249,7 @@ class HubRecord
     public ?string $eSafetySignature = null;
 
     /*
-     * Administrative ticks at the top of the paper form.
+     * Administrative ticks from the paper form.
      * These are separate from the person's consent answers.
      */
     #[ORM\Column(name: 'header_checks', type: Types::JSON)]
@@ -223,13 +320,17 @@ class HubRecord
         ) {
             $context->buildViolation(
                 'Select either benefits received or "I do not receive any".'
-            )->atPath('benefits')->addViolation();
+            )
+                ->atPath('benefits')
+                ->addViolation();
         }
 
         if ($this->doNotContact === true && $this->permissions !== []) {
             $context->buildViolation(
                 'Remove contact permissions when "Do not contact" is Yes.'
-            )->atPath('permissions')->addViolation();
+            )
+                ->atPath('permissions')
+                ->addViolation();
         }
 
         $requiredDetails = [
@@ -277,7 +378,9 @@ class HubRecord
             ) {
                 $context->buildViolation(
                     'Record the signed-form reference or signature transcription.'
-                )->atPath($signatureField)->addViolation();
+                )
+                    ->atPath($signatureField)
+                    ->addViolation();
             }
         }
     }
