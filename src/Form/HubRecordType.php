@@ -6,6 +6,8 @@ use App\Entity\HubRecord;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type as T;
 use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\Form\FormEvent;
+use Symfony\Component\Form\FormEvents;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 class HubRecordType extends AbstractType
@@ -25,7 +27,10 @@ class HubRecordType extends AbstractType
             ])
             ->add('age', T\IntegerType::class, [
                 'required' => false,
-                'attr' => ['min' => 0, 'max' => 130],
+                'attr' => [
+                    'min' => 0,
+                    'max' => 130,
+                ],
             ]);
 
         $this->single($builder, 'gender', 'Gender', [
@@ -34,8 +39,44 @@ class HubRecordType extends AbstractType
             'Non Binary' => 'non_binary',
         ]);
 
+        $builder->add('ethnicity', T\ChoiceType::class, [
+            'label' => 'Ethnicity',
+            'choices' => array_combine(
+                HubRecord::ETHNICITY_OPTIONS,
+                HubRecord::ETHNICITY_OPTIONS
+            ),
+            'placeholder' => 'Select ethnicity...',
+            'required' => false,
+            'expanded' => false,
+            'multiple' => false,
+        ]);
+
+        $builder->add('disability', T\ChoiceType::class, [
+            'label' => 'Disability / health condition',
+            'choices' => array_combine(
+                HubRecord::DISABILITY_OPTIONS,
+                HubRecord::DISABILITY_OPTIONS
+            ),
+            'placeholder' => 'Select an option...',
+            'required' => false,
+            'expanded' => false,
+            'multiple' => false,
+        ]);
+
         $this->text($builder, 'streetAddress', 'Street address');
-        $this->text($builder, 'town', 'Town, e.g. Longsight');
+
+        $builder->add('town', T\ChoiceType::class, [
+            'label' => 'Ward',
+            'choices' => array_combine(
+                HubRecord::WARD_OPTIONS,
+                HubRecord::WARD_OPTIONS
+            ),
+            'placeholder' => 'Select ward...',
+            'required' => false,
+            'expanded' => false,
+            'multiple' => false,
+        ]);
+
         $this->text($builder, 'postcode', 'Postcode');
 
         $builder
@@ -62,7 +103,11 @@ class HubRecordType extends AbstractType
             ]
         );
 
-        $this->text($builder, 'heardAboutOther', 'Other referral source');
+        $this->text(
+            $builder,
+            'heardAboutOther',
+            'Other referral source'
+        );
 
         $this->multiple(
             $builder,
@@ -271,6 +316,54 @@ class HubRecordType extends AbstractType
                 'Consent' => 'consent',
                 'Image' => 'image',
             ]
+        );
+
+        /*
+         * Preserve an existing town value when it does not match
+         * one of the ward choices.
+         */
+        $builder->addEventListener(
+            FormEvents::PRE_SET_DATA,
+            function (FormEvent $event): void {
+                $record = $event->getData();
+
+                if (!$record instanceof HubRecord) {
+                    return;
+                }
+
+                $currentTown = $record->town;
+
+                if (
+                    $currentTown === null
+                    || $currentTown === ''
+                    || in_array(
+                        $currentTown,
+                        HubRecord::WARD_OPTIONS,
+                        true
+                    )
+                ) {
+                    return;
+                }
+
+                $choices = array_combine(
+                    HubRecord::WARD_OPTIONS,
+                    HubRecord::WARD_OPTIONS
+                );
+
+                $choices[
+                'Previously recorded town (review): ' . $currentTown
+                ] = $currentTown;
+
+                $event->getForm()->add('town', T\ChoiceType::class, [
+                    'label' => 'Ward',
+                    'choices' => $choices,
+                    'placeholder' => 'Select ward...',
+                    'required' => false,
+                    'expanded' => false,
+                    'multiple' => false,
+                    'help' => 'This record contains a previous town entry. Select the correct ward when known, or retain the previous value until it has been checked.',
+                ]);
+            }
         );
     }
 

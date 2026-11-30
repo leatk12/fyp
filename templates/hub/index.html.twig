@@ -33,7 +33,7 @@
         </div>
 
         <div class="col-auto">
-            <button class="btn btn-outline-primary">
+            <button type="submit" class="btn btn-outline-primary">
                 Search
             </button>
 
@@ -65,7 +65,7 @@
                 <th>Date</th>
                 <th>Full name</th>
                 <th>Age</th>
-                <th>Town</th>
+                <th>Ward</th>
                 <th>Postcode</th>
                 <th>Options</th>
             </tr>
@@ -107,7 +107,18 @@
                     </td>
 
                     <td>{{ record.age ?? '—' }}</td>
-                    <td>{{ record.town ?: '—' }}</td>
+
+                    <td>
+                        {{ record.town ?: '—' }}
+
+                        {% if record.town
+                            and record.town not in constant('App\\Entity\\HubRecord::WARD_OPTIONS') %}
+                            <div class="small text-muted">
+                                Previous town entry — ward to review
+                            </div>
+                        {% endif %}
+                    </td>
+
                     <td>{{ record.postcode ?: '—' }}</td>
 
                     <td>
@@ -132,6 +143,7 @@
                                class="btn btn-sm btn-outline-success">
                                 Add action
                             </a>
+
                             <form method="post"
                                   action="{{ path('app_hub_delete', {
                                       uuid: record.uuid
@@ -244,6 +256,7 @@
                                                                   action="{{ path('app_hub_action_delete', {
                                                                       actionUuid: action.uuid
                                                                   }) }}"
+                                                                  class="m-0"
                                                                   onsubmit="return confirm('Delete this Hub action?');">
 
                                                                 <input type="hidden"
