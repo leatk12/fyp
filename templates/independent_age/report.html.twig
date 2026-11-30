@@ -1,0 +1,282 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Independent Age — Report{% endblock %}
+
+{% block stylesheets %}
+    {{ parent() }}
+
+    <style>
+        .report-table th:not(:first-child),
+        .report-table td:not(:first-child) {
+            text-align: right;
+        }
+
+        @media print {
+            .navbar,
+            .offcanvas,
+            .offcanvas-backdrop,
+            .offcanvas-btn,
+            .report-controls,
+            .report-navigation {
+                display: none !important;
+            }
+
+            .container {
+                max-width: 100% !important;
+            }
+
+            .table-responsive {
+                overflow: visible !important;
+            }
+
+            .report-section h2 {
+                break-after: avoid;
+            }
+
+            .report-table tr {
+                break-inside: avoid;
+            }
+
+            .report-table thead {
+                display: table-header-group;
+            }
+        }
+    </style>
+{% endblock %}
+
+{% block body %}
+    <div class="d-flex flex-wrap justify-content-between
+                align-items-center gap-2 mb-3">
+        <h1 class="h2 mb-0">Independent Age report</h1>
+
+        <div class="report-navigation d-flex gap-2">
+            <a href="{{ path('app_independent_age_index') }}"
+               class="btn btn-outline-secondary">
+                Back to records
+            </a>
+
+            {% if report is not null %}
+                <button type="button"
+                        class="btn btn-outline-primary"
+                        onclick="window.print()">
+                    Print / save PDF
+                </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <form method="get"
+          action="{{ path('app_independent_age_report') }}"
+          class="report-controls card mb-4">
+
+        <div class="card-body row g-3 align-items-end">
+            <div class="col-md-4">
+                <label for="report-start" class="form-label">
+                    Start date
+                </label>
+
+                <input id="report-start"
+                       name="start"
+                       type="date"
+                       value="{{ startText }}"
+                       class="form-control"
+                       required>
+            </div>
+
+            <div class="col-md-4">
+                <label for="report-end" class="form-label">
+                    End date
+                </label>
+
+                <input id="report-end"
+                       name="end"
+                       type="date"
+                       value="{{ endText }}"
+                       class="form-control"
+                       required>
+            </div>
+
+            <div class="col-md-4">
+                <button type="submit" class="btn btn-primary">
+                    Generate report
+                </button>
+            </div>
+        </div>
+    </form>
+
+    {% if errors|length > 0 %}
+        <div class="alert alert-danger" role="alert">
+            <ul class="mb-0">
+                {% for error in errors %}
+                    <li>{{ error }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+
+    {% if report is not null %}
+        <p class="mb-1">
+            <strong>Period:</strong>
+            {{ start|date('d/m/Y') }}
+            to
+            {{ end|date('d/m/Y') }}
+            — both dates included.
+        </p>
+
+        <p class="text-muted small">
+            Generated
+            {{ generatedAt|date('d/m/Y H:i', 'Europe/London') }}
+            (UK time).
+        </p>
+
+        <div class="row g-3 mb-4">
+            {% set cards = {
+                'New registrations': report.registrations,
+                'Actions performed': report.actions,
+                'Unique people supported': report.people,
+                'Income outcomes': '£' ~ report.income,
+                'Savings outcomes': '£' ~ report.savings
+            } %}
+
+            {% for label, value in cards %}
+                <div class="col-sm-6 col-lg-4">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <h2 class="h6 text-muted">
+                                {{ label }}
+                            </h2>
+
+                            <div class="h3 mb-0">
+                                {{ value }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-body">
+                <h2 class="h5">How to read this report</h2>
+
+                <ul class="mb-0">
+                    <li>
+                        New registrations use the date recorded on the
+                        registration form.
+                    </li>
+
+                    <li>
+                        Actions and financial outcomes use the action date,
+                        including actions for people registered before this
+                        period.
+                    </li>
+
+                    <li>
+                        Unique people supported counts each registration
+                        record with at least one action during the period once.
+                    </li>
+
+                    <li>
+                        Action demographics count each action. Five actions
+                        for one person count as five actions and one unique
+                        person.
+                    </li>
+
+                    <li>
+                        Demographics use the values currently saved on each
+                        record. Age is the saved age, not a recalculated age
+                        at the appointment.
+                    </li>
+
+                    <li>
+                        Missing answers are shown separately. Reports reflect
+                        records and actions currently held in the system.
+                    </li>
+
+                    <li>
+                        Outcome amounts are added as entered; they are not
+                        annualised or adjusted for frequency.
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        {% if report.unclassifiedCount > 0
+            or report.missingAmountCount > 0 %}
+
+            <div class="alert alert-warning">
+                <h2 class="h6">Outcome completeness</h2>
+
+                {% if report.unclassifiedCount > 0 %}
+                    <p class="mb-1">
+                        {{ report.unclassifiedCount }} action(s) have an
+                        amount without a recognised Income/Savings type,
+                        totalling £{{ report.unclassified }}.
+
+                        These amounts are excluded from both category totals.
+                    </p>
+                {% endif %}
+
+                {% if report.missingAmountCount > 0 %}
+                    <p class="mb-0">
+                        {{ report.missingAmountCount }} action(s) have no
+                        outcome amount recorded. They remain included in
+                        the action count.
+                    </p>
+                {% endif %}
+            </div>
+        {% endif %}
+
+        <h2 class="h3 mt-4">Demographic breakdowns</h2>
+
+        <p class="text-muted">
+            Column totals:
+            {{ report.registrations }} new registrations,
+            {{ report.actions }} actions,
+            {{ report.people }} unique people supported.
+        </p>
+
+        {% for section in report.sections %}
+            <section class="report-section mb-4">
+                <h2 class="h5">{{ section.title }}</h2>
+
+                {% if section.multiple %}
+                    <p class="small text-muted">
+                        Multiple selections are allowed. A person or action
+                        can appear in more than one row, so these row counts
+                        can exceed the column totals. No selection does not
+                        establish that someone receives no benefits or
+                        refused contact.
+                    </p>
+                {% endif %}
+
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered report-table">
+                        <thead class="table-light">
+                        <tr>
+                            <th scope="col">Category</th>
+                            <th scope="col">New registrations</th>
+                            <th scope="col">Actions</th>
+                            <th scope="col">Unique people supported</th>
+                        </tr>
+                        </thead>
+
+                        <tbody>
+                        {% for label, counts in section.rows %}
+                            <tr>
+                                <th scope="row" class="fw-normal">
+                                    {{ label }}
+                                </th>
+
+                                <td>{{ counts.registrations }}</td>
+                                <td>{{ counts.actions }}</td>
+                                <td>{{ counts.people }}</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        {% endfor %}
+    {% endif %}
+{% endblock %}
