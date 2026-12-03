@@ -74,9 +74,9 @@ final class IndependentAgeReportService
         $select = implode(', ', $columns);
 
         /*
-         * One row per registration record.
-         * Actions are counted before joining to avoid multiplying
-         * registration and unique-person counts.
+         * Return one row per registration record.
+         * Count actions before joining so registrations and
+         * unique people are not duplicated by repeat actions.
          */
         $sql = <<<SQL
             SELECT
@@ -116,8 +116,11 @@ final class IndependentAgeReportService
          * Headline counts are obtained independently from the
          * demographic row totals.
          *
-         * Financial totals use the action date and are summed
-         * by the database using the decimal outcome column.
+         * Positive financial outcomes require an amount > 0.
+         * NULL, zero and negative amounts are counted as no
+         * positive financial outcome recorded.
+         *
+         * Monetary sums continue to use amounts as entered.
          */
         $totalsSql = <<<SQL
             SELECT
@@ -129,7 +132,60 @@ final class IndependentAgeReportService
                 ) AS registration_count,
 
                 COUNT(*) AS action_count,
+
                 COUNT(DISTINCT $recordJoin) AS people_count,
+
+                COUNT(
+                    CASE
+                        WHEN $type = 'income' AND $amount > 0
+                        THEN 1
+                    END
+                ) AS income_positive,
+
+                COUNT(
+                    CASE
+                        WHEN $type = 'income'
+                            AND ($amount IS NULL OR $amount <= 0)
+                        THEN 1
+                    END
+                ) AS income_not_positive,
+
+                COUNT(
+                    CASE
+                        WHEN $type = 'savings' AND $amount > 0
+                        THEN 1
+                    END
+                ) AS savings_positive,
+
+                COUNT(
+                    CASE
+                        WHEN $type = 'savings'
+                            AND ($amount IS NULL OR $amount <= 0)
+                        THEN 1
+                    END
+                ) AS savings_not_positive,
+
+                COUNT(
+                    CASE
+                        WHEN (
+                            $type IS NULL
+                            OR $type NOT IN ('income', 'savings')
+                        )
+                        AND $amount > 0
+                        THEN 1
+                    END
+                ) AS unclassified_positive,
+
+                COUNT(
+                    CASE
+                        WHEN (
+                            $type IS NULL
+                            OR $type NOT IN ('income', 'savings')
+                        )
+                        AND ($amount IS NULL OR $amount <= 0)
+                        THEN 1
+                    END
+                ) AS unclassified_not_positive,
 
                 COALESCE(
                     SUM(
@@ -216,6 +272,37 @@ final class IndependentAgeReportService
             $expected
         );
 
+        $outcomeCounts = [];
+
+        $outcomeCountTotals = [
+            'positiveAmount' => 0,
+            'noPositiveAmount' => 0,
+            'total' => 0,
+        ];
+
+        $outcomeTypes = [
+            'income' => 'Income',
+            'savings' => 'Savings',
+            'unclassified' => 'Not classified as Income or Savings',
+        ];
+
+        foreach ($outcomeTypes as $key => $label) {
+            $positiveAmount = (int) $totals[$key . '_positive'];
+            $noPositiveAmount = (int) $totals[$key . '_not_positive'];
+
+            $outcomeCounts[] = [
+                'label' => $label,
+                'positiveAmount' => $positiveAmount,
+                'noPositiveAmount' => $noPositiveAmount,
+                'total' => $positiveAmount + $noPositiveAmount,
+            ];
+
+            $outcomeCountTotals['positiveAmount'] += $positiveAmount;
+            $outcomeCountTotals['noPositiveAmount'] += $noPositiveAmount;
+            $outcomeCountTotals['total'] +=
+                $positiveAmount + $noPositiveAmount;
+        }
+
         return [
             'registrations' => $expected['registrations'],
             'actions' => $expected['actions'],
@@ -235,6 +322,9 @@ final class IndependentAgeReportService
 
             'unclassifiedCount' => (int) $totals['unclassified_count'],
             'missingAmountCount' => (int) $totals['missing_amount_count'],
+
+            'outcomeCounts' => $outcomeCounts,
+            'outcomeCountTotals' => $outcomeCountTotals,
 
             'sections' => $sections,
 
@@ -391,7 +481,7 @@ final class IndependentAgeReportService
 
                 /*
                  * Count category coverage once per record,
-                 * regardless of the number of selected options.
+                 * regardless of how many options were selected.
                  */
                 if ($labels !== []) {
                     foreach ($weights as $cohort => $count) {
