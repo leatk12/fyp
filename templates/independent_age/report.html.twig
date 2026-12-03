@@ -203,8 +203,8 @@
                     </li>
 
                     <li>
-                        Missing answers are shown separately and included
-                        in the totals.
+                        Missing demographic answers are shown separately and
+                        included in the totals.
                     </li>
 
                     <li>
@@ -213,8 +213,15 @@
                     </li>
 
                     <li>
-                        Outcome amounts are added as entered; they are not
-                        annualised or adjusted for frequency.
+                        Monetary totals sum the outcome amounts as entered;
+                        they are not annualised or adjusted for frequency.
+                        Recorded negative amounts reduce those totals.
+                    </li>
+
+                    <li>
+                        A positive financial outcome requires an amount
+                        greater than £0. Blank, zero and negative amounts
+                        count as no positive financial outcome recorded.
                     </li>
 
                     <li>
@@ -232,11 +239,117 @@
             </div>
         </div>
 
+        <section class="report-section mb-4"
+                 aria-labelledby="outcome-count-heading">
+
+            <h2 id="outcome-count-heading" class="h3">
+                Income and Savings outcome counts
+            </h2>
+
+            <p class="text-muted">
+                Counts refer to actions dated within the selected period,
+                not unique people.
+
+                Only amounts greater than £0 count as positive financial
+                outcomes. Blank, zero and negative amounts count as no
+                positive financial outcome recorded.
+            </p>
+
+            <div class="table-responsive">
+                <table class="table table-sm table-bordered report-table">
+                    <thead class="table-light">
+                    <tr>
+                        <th scope="col">Outcome type</th>
+
+                        <th scope="col">
+                            Positive financial outcome recorded
+                        </th>
+
+                        <th scope="col">
+                            No positive financial outcome recorded
+                        </th>
+
+                        <th scope="col">Total actions</th>
+                    </tr>
+                    </thead>
+
+                    <tbody>
+                    {% for row in report.outcomeCounts %}
+                        <tr>
+                            <th scope="row" class="fw-normal">
+                                {{ row.label }}
+                            </th>
+
+                            <td>{{ row.positiveAmount }}</td>
+
+                            <td>{{ row.noPositiveAmount }}</td>
+
+                            <td>{{ row.total }}</td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+
+                    <tfoot>
+                    <tr class="table-light fw-bold">
+                        <th scope="row">All actions</th>
+
+                        <td>
+                            {{ report.outcomeCountTotals.positiveAmount }}
+                        </td>
+
+                        <td>
+                            {{ report.outcomeCountTotals.noPositiveAmount }}
+                        </td>
+
+                        <td>
+                            {{ report.outcomeCountTotals.total }}
+                        </td>
+                    </tr>
+
+                    {% set outcomeDifference =
+                        report.outcomeCountTotals.total - report.actions %}
+
+                    <tr class="{{ outcomeDifference == 0
+                    ? 'table-success'
+                    : 'table-danger' }}">
+
+                        <th scope="row">Action count check</th>
+
+                        <td colspan="3" class="text-start">
+                            {{ report.outcomeCountTotals.total }}
+                            actions counted;
+                            {{ report.actions }}
+                            expected.
+
+                            Difference:
+                            {{ outcomeDifference > 0 ? '+' : '' }}{{ outcomeDifference }}.
+
+                            <strong>
+                                {{ outcomeDifference == 0
+                                ? 'Matches'
+                                : 'Mismatch — review' }}
+                            </strong>
+                        </td>
+                    </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <p class="small text-muted">
+                Unclassified actions are listed separately so the total
+                reconciles with all actions. They are not assumed to be
+                Income or Savings.
+
+                These figures count recorded outcomes; a blank amount does
+                not establish that no financial benefit occurred.
+            </p>
+        </section>
+
         {% if report.unclassifiedCount > 0
             or report.missingAmountCount > 0 %}
 
             <div class="alert alert-warning">
-                <h2 class="h6">Outcome completeness</h2>
+                <h2 class="h6">Outcome data completeness</h2>
 
                 {% if report.unclassifiedCount > 0 %}
                     <p class="mb-1">
@@ -244,15 +357,18 @@
                         amount without a recognised Income/Savings type,
                         totalling £{{ report.unclassified }}.
 
-                        These amounts are excluded from both category totals.
+                        These amounts are excluded from both category
+                        monetary totals.
                     </p>
                 {% endif %}
 
                 {% if report.missingAmountCount > 0 %}
                     <p class="mb-0">
-                        {{ report.missingAmountCount }} action(s) have no
-                        outcome amount recorded. They remain included in
-                        the action count.
+                        {{ report.missingAmountCount }} action(s) have a
+                        blank outcome amount.
+
+                        They remain included in the action count and in
+                        the “No positive financial outcome recorded” column.
                     </p>
                 {% endif %}
             </div>
