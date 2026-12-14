@@ -3,37 +3,115 @@
 {% block title %}Independent Age — Records{% endblock %}
 
 {% block body %}
-    {# templates/independent_age/index.html.twig #}
-    <!-- DEPLOY MARKER: 2026-01-28 14:00 -->
-
     <div class="container mt-4">
-        <div class="d-flex justify-content-between align-items-center">
+        <div class="d-flex flex-wrap justify-content-between
+                    align-items-center gap-2">
             <h2 class="mb-0">Independent Age — Records</h2>
-            <a href="{{ path('app_independent_age_new') }}" class="btn btn-primary">New record</a>
+
+            <a href="{{ path('app_independent_age_new') }}"
+               class="btn btn-primary">
+                New record
+            </a>
         </div>
 
         {% for label, messages in app.flashes %}
             {% for message in messages %}
-                <div class="alert alert-{{ label }} mt-3">{{ message }}</div>
+                <div class="alert alert-{{ label }} mt-3">
+                    {{ message }}
+                </div>
             {% endfor %}
         {% endfor %}
 
-        <form method="get" action="{{ path('app_independent_age_index') }}" class="mt-3">
-            <div class="input-group">
-                <input
-                        type="text"
-                        name="q"
-                        value="{{ q ?? '' }}"
-                        class="form-control"
-                        placeholder="Search by customer name"
-                >
-                <button class="btn btn-outline-primary">Search</button>
+        <form method="get"
+              action="{{ path('app_independent_age_index') }}"
+              class="card mt-3">
 
-                {% if q is defined and q %}
-                    <a href="{{ path('app_independent_age_index') }}" class="btn btn-outline-secondary">Clear</a>
-                {% endif %}
+            <div class="card-body">
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-5">
+                        <label for="ia-name-search"
+                               class="form-label">
+                            Customer name
+                        </label>
+
+                        <input id="ia-name-search"
+                               type="search"
+                               name="q"
+                               value="{{ q }}"
+                               class="form-control"
+                               placeholder="Search by customer name">
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="ia-follow-up"
+                               class="form-label">
+                            Outcome filter
+                        </label>
+
+                        <select id="ia-follow-up"
+                                name="follow_up"
+                                class="form-select">
+                            <option value="0"
+                                    {{ not followUpOnly ? 'selected' : '' }}>
+                                All records
+                            </option>
+
+                            <option value="1"
+                                    {{ followUpOnly ? 'selected' : '' }}>
+                                All action amounts blank
+                            </option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-3">
+                        <div class="d-flex flex-wrap gap-2">
+                            <button type="submit"
+                                    class="btn btn-outline-primary">
+                                Apply
+                            </button>
+
+                            <a href="{{ path('app_independent_age_index') }}"
+                               class="btn btn-outline-secondary">
+                                Clear
+                            </a>
+                        </div>
+                    </div>
+                </div>
             </div>
         </form>
+
+        {% if followUpOnly %}
+            <div class="alert alert-info mt-3">
+                <strong>Follow-up filter active.</strong>
+
+                Showing clients with at least one action and no outcome
+                amount entered on any of their actions.
+
+                Clients with an entered amount, including £0 or a negative
+                amount, are excluded. Clients with no actions are excluded.
+            </div>
+        {% endif %}
+
+        <p class="text-muted mt-3">
+            {{ total }} matching record{{ total == 1 ? '' : 's' }}.
+            Click a customer's name to expand their actions.
+        </p>
+
+        {% set housingLabels = {
+            private_renting: 'Private renting',
+            great_places: 'Great places',
+            one_manchester: 'Social Housing',
+            living_alone: 'Living alone',
+            homeless: 'Homeless',
+            own_home_with_mortgage: 'Own home with mortgage',
+            own_home_outright: 'Own home outright',
+            own_home_mortgage_unknown: 'Own home mortgage unknown',
+            home_owner: 'Home owner',
+            live_with_family: 'Live with family',
+            temporary_accommodation: 'Temporary Accommodation',
+            supported_retirement: 'Supported/Retirement Living',
+            other: 'Other'
+        } %}
 
         <div class="table-responsive mt-3">
             <table class="table table-sm table-striped align-middle">
@@ -48,15 +126,21 @@
                     <th style="width: 260px;">Actions</th>
                 </tr>
                 </thead>
+
                 <tbody>
                 {% for r in records %}
                     <tr>
-                        <td>{{ r.date ? r.date|date('Y-m-d') : '' }}</td>
+                        <td>
+                            {{ r.date
+                            ? r.date|date('Y-m-d')
+                            : '' }}
+                        </td>
 
                         <td>
                             <button type="button"
                                     class="btn btn-link p-0 text-start ia-toggle"
                                     data-target="ia-actions-{{ r.uuid }}"
+                                    aria-controls="ia-actions-{{ r.uuid }}"
                                     aria-expanded="false">
                                 {{ r.fullName }}
                             </button>
@@ -67,71 +151,78 @@
                         </td>
 
                         <td>{{ r.age }}</td>
-                        <td>{{ r.heardAbout }}</td>
-                        <td>
-                            {% set housingLabels = {
-                                'private_renting': 'Private renting',
-                                'great_places': 'Great places',
-                                'one_manchester': 'Social Housing',
-                                'living_alone': 'Living alone',
-                                'homeless': 'Homeless',
-                                'own_home_with_mortgage': 'Own home with mortgage',
-                                'own_home_outright': 'Own home outright',
-                                'own_home_mortgage_unknown': 'Own home mortgage unknown',
-                                'home_owner': 'Home owner',
-                                'live_with_family': 'Live with family',
-                                'temporary_accommodation': 'Temporary Accommodation',
-                                'supported_retirement': 'Supported/Retirement Living',
-                                'other': 'Other'
-                            } %}
 
+                        <td>{{ r.heardAbout }}</td>
+
+                        <td>
                             {{ housingLabels[r.housing] ?? r.housing }}
+
                             {% if r.housing == 'other' and r.housingOther %}
-                                <small class="text-muted">— {{ r.housingOther }}</small>
+                                <small class="text-muted">
+                                    — {{ r.housingOther }}
+                                </small>
                             {% endif %}
                         </td>
+
                         <td>
-                            {% if r.permissions is iterable and r.permissions|length > 0 %}
+                            {% if r.permissions is iterable
+                                and r.permissions|length > 0 %}
                                 {{ r.permissions|join(', ') }}
                             {% else %}
                                 <span class="text-muted">—</span>
                             {% endif %}
                         </td>
 
-                        <td class="d-flex gap-2 flex-wrap">
-                            <button
-                                    type="button"
-                                    class="btn btn-sm btn-outline-secondary ia-view"
-                                    data-url="{{ path('app_independent_age_view', { uuid: r.uuid }) }}"
-                                    data-title="View record"
-                                    data-bs-toggle="modal"
-                                    data-bs-target="#iaRecordModal"
-                            >
-                                View
-                            </button>
+                        <td>
+                            <div class="d-flex gap-2 flex-wrap">
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-secondary ia-view"
+                                        data-url="{{ path('app_independent_age_view', {
+                                            uuid: r.uuid
+                                        }) }}"
+                                        data-title="View record"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#iaRecordModal">
+                                    View
+                                </button>
 
-                            <button
-                                    type="button"
-                                    class="btn btn-sm btn-outline-primary ia-edit"
-                                    data-url="{{ path('app_independent_age_edit', { uuid: r.uuid }) }}"
-                                    data-title="Edit record"
-                                    data-bs-toggle="modal"
-                                    data-bs-target="#iaRecordModal"
-                            >
-                                Edit
-                            </button>
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-primary ia-edit"
+                                        data-url="{{ path('app_independent_age_edit', {
+                                            uuid: r.uuid
+                                        }) }}"
+                                        data-title="Edit record"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#iaRecordModal">
+                                    Edit
+                                </button>
 
-                            <form method="post"
-                                  action="{{ path('app_independent_age_delete', { uuid: r.uuid }) }}"
-                                  onsubmit="return confirm('Delete this record? This will also delete all actions for it.');">
-                                <input type="hidden" name="_token" value="{{ csrf_token('delete_independent_age_record_' ~ r.uuid) }}">
-                                <button class="btn btn-sm btn-outline-danger">Delete</button>
-                            </form>
+                                <form method="post"
+                                      action="{{ path('app_independent_age_delete', {
+                                          uuid: r.uuid
+                                      }) }}"
+                                      class="m-0"
+                                      onsubmit="return confirm('Delete this record? This will also delete all actions for it.');">
 
-                            <a class="btn btn-sm btn-outline-success"
-                               href="{{ path('app_independent_age_action_new', { recordUuid: r.uuid }) }}">
-                                Add action
-                            </a>
+                                    <input type="hidden"
+                                           name="_token"
+                                           value="{{ csrf_token(
+                                               'delete_independent_age_record_' ~ r.uuid
+                                           ) }}">
+
+                                    <button type="submit"
+                                            class="btn btn-sm btn-outline-danger">
+                                        Delete
+                                    </button>
+                                </form>
+
+                                <a class="btn btn-sm btn-outline-success"
+                                   href="{{ path('app_independent_age_action_new', {
+                                       recordUuid: r.uuid
+                                   }) }}">
+                                    Add action
+                                </a>
+                            </div>
                         </td>
                     </tr>
 
@@ -139,45 +230,84 @@
                         <td colspan="7">
                             <div class="card">
                                 <div class="card-body p-3">
-                                    <h6 class="mb-2">Actions</h6>
+                                    <h6 class="mb-2">
+                                        Actions for {{ r.fullName }}
+                                    </h6>
 
-                                    {% if r.actions is defined and r.actions|length > 0 %}
+                                    {% if r.actions is defined
+                                        and r.actions|length > 0 %}
+
                                         <div class="table-responsive">
                                             <table class="table table-sm mb-0">
                                                 <thead>
                                                 <tr>
-                                                    <th style="width: 120px;">Date</th>
+                                                    <th style="width: 120px;">
+                                                        Date
+                                                    </th>
+
                                                     <th>Action</th>
-                                                    <th style="width: 140px;">Outcome</th>
-                                                    <th style="width: 180px;">Manage</th>
+
+                                                    <th style="width: 140px;">
+                                                        Outcome
+                                                    </th>
+
+                                                    <th style="width: 180px;">
+                                                        Manage
+                                                    </th>
                                                 </tr>
                                                 </thead>
+
                                                 <tbody>
                                                 {% for a in r.actions %}
                                                     <tr>
-                                                        <td>{{ a.date ? a.date|date('Y-m-d') : '' }}</td>
+                                                        <td>
+                                                            {{ a.date
+                                                            ? a.date|date('Y-m-d')
+                                                            : '' }}
+                                                        </td>
+
                                                         <td style="white-space: pre-wrap;">{{ a.action }}</td>
+
                                                         <td>
                                                             <div>
-                                                                {{ a.outcome is not null ? a.outcome : '—' }}
+                                                                {{ a.outcome is not null
+                                                                ? a.outcome
+                                                                : '—' }}
                                                             </div>
 
                                                             <div class="small text-muted">
                                                                 {{ a.outcomeTypeLabel }}
                                                             </div>
                                                         </td>
-                                                        <td class="d-flex gap-2">
-                                                            <a class="btn btn-sm btn-outline-secondary"
-                                                               href="{{ path('app_independent_age_action_edit', { actionUuid: a.uuid }) }}">
-                                                                Edit
-                                                            </a>
 
-                                                            <form method="post"
-                                                                  action="{{ path('app_independent_age_action_delete', { actionUuid: a.uuid }) }}"
-                                                                  onsubmit="return confirm('Delete this action?');">
-                                                                <input type="hidden" name="_token" value="{{ csrf_token('delete_independent_age_action_' ~ a.uuid) }}">
-                                                                <button class="btn btn-sm btn-outline-danger">Delete</button>
-                                                            </form>
+                                                        <td>
+                                                            <div class="d-flex gap-2">
+                                                                <a class="btn btn-sm btn-outline-secondary"
+                                                                   href="{{ path('app_independent_age_action_edit', {
+                                                                       actionUuid: a.uuid
+                                                                   }) }}">
+                                                                    Edit
+                                                                </a>
+
+                                                                <form method="post"
+                                                                      action="{{ path('app_independent_age_action_delete', {
+                                                                          actionUuid: a.uuid
+                                                                      }) }}"
+                                                                      class="m-0"
+                                                                      onsubmit="return confirm('Delete this action?');">
+
+                                                                    <input type="hidden"
+                                                                           name="_token"
+                                                                           value="{{ csrf_token(
+                                                                               'delete_independent_age_action_' ~ a.uuid
+                                                                           ) }}">
+
+                                                                    <button type="submit"
+                                                                            class="btn btn-sm btn-outline-danger">
+                                                                        Delete
+                                                                    </button>
+                                                                </form>
+                                                            </div>
                                                         </td>
                                                     </tr>
                                                 {% endfor %}
@@ -185,7 +315,9 @@
                                             </table>
                                         </div>
                                     {% else %}
-                                        <div class="text-muted">No actions recorded for this customer.</div>
+                                        <div class="text-muted">
+                                            No actions recorded for this customer.
+                                        </div>
                                     {% endif %}
                                 </div>
                             </div>
@@ -194,7 +326,12 @@
                 {% else %}
                     <tr>
                         <td colspan="7" class="text-muted">
-                            {% if q is defined and q %}
+                            {% if followUpOnly %}
+                                No clients match the all-blank-outcomes filter
+                                {% if q %}
+                                    and name search "{{ q }}"
+                                {% endif %}.
+                            {% elseif q %}
                                 No records found matching "{{ q }}".
                             {% else %}
                                 No records yet.
@@ -205,46 +342,92 @@
                 </tbody>
             </table>
         </div>
-    </div>
 
-    {% if pages > 1 %}
-        <nav class="mt-3" aria-label="Independent Age records pagination">
-            <ul class="pagination justify-content-center">
-
-                <li class="page-item {{ page <= 1 ? 'disabled' : '' }}">
-                    <a class="page-link" href="{{ path('app_independent_age_index', { page: page - 1, q: q }) }}">Previous</a>
-                </li>
-
-                {% for p in 1..pages %}
-                    <li class="page-item {{ p == page ? 'active' : '' }}">
-                        <a class="page-link" href="{{ path('app_independent_age_index', { page: p, q: q }) }}">{{ p }}</a>
+        {% if pages > 1 %}
+            <nav class="mt-3"
+                 aria-label="Independent Age records pagination">
+                <ul class="pagination justify-content-center flex-wrap">
+                    <li class="page-item {{ page <= 1 ? 'disabled' : '' }}">
+                        {% if page > 1 %}
+                            <a class="page-link"
+                               href="{{ path('app_independent_age_index', {
+                                   page: page - 1,
+                                   q: q,
+                                   follow_up: followUpOnly ? 1 : 0
+                               }) }}">
+                                Previous
+                            </a>
+                        {% else %}
+                            <span class="page-link">Previous</span>
+                        {% endif %}
                     </li>
-                {% endfor %}
 
-                <li class="page-item {{ page >= pages ? 'disabled' : '' }}">
-                    <a class="page-link" href="{{ path('app_independent_age_index', { page: page + 1, q: q }) }}">Next</a>
-                </li>
+                    {% for p in 1..pages %}
+                        <li class="page-item {{ p == page ? 'active' : '' }}">
+                            <a class="page-link"
+                               href="{{ path('app_independent_age_index', {
+                                   page: p,
+                                   q: q,
+                                   follow_up: followUpOnly ? 1 : 0
+                               }) }}">
+                                {{ p }}
+                            </a>
+                        </li>
+                    {% endfor %}
 
-            </ul>
-        </nav>
-    {% endif %}
-
-    <div class="text-center text-muted small">
-        Showing {{ records|length }} of {{ total }} records
-        {% if q is defined and q %}
-            matching "{{ q }}"
+                    <li class="page-item {{ page >= pages ? 'disabled' : '' }}">
+                        {% if page < pages %}
+                            <a class="page-link"
+                               href="{{ path('app_independent_age_index', {
+                                   page: page + 1,
+                                   q: q,
+                                   follow_up: followUpOnly ? 1 : 0
+                               }) }}">
+                                Next
+                            </a>
+                        {% else %}
+                            <span class="page-link">Next</span>
+                        {% endif %}
+                    </li>
+                </ul>
+            </nav>
         {% endif %}
-        — page {{ page }} of {{ pages }}
+
+        <div class="text-center text-muted small">
+            Showing {{ records|length }} of {{ total }} records
+
+            {% if q %}
+                matching "{{ q }}"
+            {% endif %}
+
+            {% if followUpOnly %}
+                with all action amounts blank
+            {% endif %}
+
+            — page {{ page }} of {{ pages }}
+        </div>
     </div>
 
-    {# Shared modal for both View and Edit #}
-    <div class="modal fade" id="iaRecordModal" tabindex="-1" aria-hidden="true">
+    <div class="modal fade"
+         id="iaRecordModal"
+         tabindex="-1"
+         aria-labelledby="iaRecordModalTitle"
+         aria-hidden="true">
+
         <div class="modal-dialog modal-lg modal-dialog-scrollable">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="iaRecordModalTitle">Record</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <h5 class="modal-title" id="iaRecordModalTitle">
+                        Record
+                    </h5>
+
+                    <button type="button"
+                            class="btn-close"
+                            data-bs-dismiss="modal"
+                            aria-label="Close">
+                    </button>
                 </div>
+
                 <div class="modal-body" id="iaRecordModalBody">
                     <div class="text-muted">Loading…</div>
                 </div>
@@ -253,89 +436,156 @@
     </div>
 
     <script>
-        function initIndependentAgeToggles() {
-            document.addEventListener('click', function (e) {
-                const btn = e.target.closest('.ia-toggle');
-                if (!btn) return;
-
-                const id = btn.getAttribute('data-target');
-                const row = document.getElementById(id);
-                if (!row) return;
-
-                const willShow = row.classList.contains('d-none');
-                row.classList.toggle('d-none');
-                btn.setAttribute('aria-expanded', willShow ? 'true' : 'false');
-            }, { passive: true });
-        }
-
-        async function loadIntoModal(url, title) {
-            const titleEl = document.getElementById('iaRecordModalTitle');
-            const bodyEl = document.getElementById('iaRecordModalBody');
-
-            titleEl.textContent = title || 'Record';
-            bodyEl.innerHTML = '<div class="text-muted">Loading…</div>';
-
-            const res = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-            if (!res.ok) {
-                bodyEl.innerHTML = '<div class="alert alert-danger mb-0">Failed to load content.</div>';
+        (function () {
+            // Register delegated handlers once, including with Turbo navigation.
+            if (window.independentAgeRecordHandlersReady) {
                 return;
             }
 
-            bodyEl.innerHTML = await res.text();
-        }
+            window.independentAgeRecordHandlersReady = true;
 
-        function initIndependentAgeRecordModals() {
-            document.addEventListener('click', function (e) {
-                const btn = e.target.closest('.ia-view, .ia-edit');
-                if (!btn) return;
+            async function loadIntoModal(url, title) {
+                const titleEl = document.getElementById(
+                    'iaRecordModalTitle'
+                );
 
-                const url = btn.getAttribute('data-url');
-                const title = btn.getAttribute('data-title') || 'Record';
-                if (!url) return;
+                const bodyEl = document.getElementById(
+                    'iaRecordModalBody'
+                );
 
-                loadIntoModal(url, title);
-            });
-
-            document.addEventListener('submit', async function (e) {
-                const form = e.target.closest('#ia-edit-form');
-                if (!form) return;
-
-                e.preventDefault();
-
-                const bodyEl = document.getElementById('iaRecordModalBody');
-                const formData = new FormData(form);
-
-                const res = await fetch(form.action, {
-                    method: 'POST',
-                    headers: { 'X-Requested-With': 'XMLHttpRequest' },
-                    body: formData
-                });
-
-                const contentType = (res.headers.get('content-type') || '').toLowerCase();
-
-                if (contentType.includes('application/json')) {
-                    const data = await res.json();
-                    if (data && data.ok && data.redirect) {
-                        window.location.href = data.redirect;
-                        return;
-                    }
-                    bodyEl.innerHTML = '<div class="alert alert-danger mb-0">Unexpected response.</div>';
+                if (!titleEl || !bodyEl) {
                     return;
                 }
 
-                bodyEl.innerHTML = await res.text();
+                titleEl.textContent = title || 'Record';
+                bodyEl.innerHTML =
+                    '<div class="text-muted">Loading…</div>';
+
+                try {
+                    const response = await fetch(url, {
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest'
+                        }
+                    });
+
+                    if (!response.ok) {
+                        bodyEl.innerHTML =
+                            '<div class="alert alert-danger mb-0">' +
+                            'Failed to load content.' +
+                            '</div>';
+
+                        return;
+                    }
+
+                    bodyEl.innerHTML = await response.text();
+                } catch (error) {
+                    bodyEl.innerHTML =
+                        '<div class="alert alert-danger mb-0">' +
+                        'Unable to connect. Please try again.' +
+                        '</div>';
+                }
+            }
+
+            document.addEventListener('click', function (event) {
+                const toggle = event.target.closest('.ia-toggle');
+
+                if (toggle) {
+                    const row = document.getElementById(
+                        toggle.getAttribute('data-target')
+                    );
+
+                    if (!row) {
+                        return;
+                    }
+
+                    const willShow = row.classList.contains('d-none');
+
+                    row.classList.toggle('d-none');
+
+                    toggle.setAttribute(
+                        'aria-expanded',
+                        willShow ? 'true' : 'false'
+                    );
+
+                    return;
+                }
+
+                const modalButton = event.target.closest(
+                    '.ia-view, .ia-edit'
+                );
+
+                if (!modalButton) {
+                    return;
+                }
+
+                const url = modalButton.getAttribute('data-url');
+
+                if (url) {
+                    loadIntoModal(
+                        url,
+                        modalButton.getAttribute('data-title') || 'Record'
+                    );
+                }
             });
-        }
 
-        document.addEventListener('DOMContentLoaded', function () {
-            initIndependentAgeToggles();
-            initIndependentAgeRecordModals();
-        });
+            document.addEventListener('submit', async function (event) {
+                const form = event.target.closest('#ia-edit-form');
 
-        document.addEventListener('turbo:load', function () {
-            initIndependentAgeToggles();
-            initIndependentAgeRecordModals();
-        });
+                if (!form) {
+                    return;
+                }
+
+                event.preventDefault();
+
+                const bodyEl = document.getElementById(
+                    'iaRecordModalBody'
+                );
+
+                if (!bodyEl) {
+                    return;
+                }
+
+                try {
+                    const response = await fetch(form.action, {
+                        method: 'POST',
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        body: new FormData(form)
+                    });
+
+                    const contentType = (
+                        response.headers.get('content-type') || ''
+                    ).toLowerCase();
+
+                    if (contentType.includes('application/json')) {
+                        const data = await response.json();
+
+                        if (response.ok && data && data.ok) {
+                            // Retain the current search, filter and page.
+                            window.location.reload();
+                            return;
+                        }
+
+                        bodyEl.innerHTML =
+                            '<div class="alert alert-danger mb-0">' +
+                            'Unable to save the record. Please try again.' +
+                            '</div>';
+
+                        return;
+                    }
+
+                    bodyEl.innerHTML = await response.text();
+                } catch (error) {
+                    const message = document.createElement('div');
+
+                    message.className = 'alert alert-danger';
+                    message.textContent =
+                        'Unable to connect. Please try saving again.';
+
+                    bodyEl.prepend(message);
+                }
+            });
+        })();
     </script>
-
 {% endblock %}

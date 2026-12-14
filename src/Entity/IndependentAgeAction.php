@@ -12,6 +12,13 @@ use Symfony\Component\Validator\Constraints as Assert;
 #[ORM\Table(name: 'independent_age_action')]
 class IndependentAgeAction
 {
+    public const PERFORMED_BY_CHOICES = [
+        'Susan' => 'Susan',
+        'Lea' => 'Lea',
+        'Volunteer' => 'Volunteer',
+        'Other' => 'Other',
+    ];
+
     public const ACTION_LOCATION_CHOICES = [
         'Home visit' => 'home_visit',
         'Telephone/Online' => 'telephone_online',
@@ -44,6 +51,10 @@ class IndependentAgeAction
     #[ORM\Column(type: Types::DATE_IMMUTABLE)]
     #[Assert\NotNull]
     private ?\DateTimeImmutable $date = null;
+
+    #[ORM\Column(name: 'performed_by', length: 30, nullable: true)]
+    #[Assert\Choice(choices: ['Susan', 'Lea', 'Volunteer', 'Other'])]
+    private ?string $performedBy = null;
 
     #[ORM\Column(length: 60, nullable: true)]
     private ?string $actionLocation = null;
@@ -110,6 +121,18 @@ class IndependentAgeAction
     public function setDate(\DateTimeImmutable $date): self
     {
         $this->date = $date;
+
+        return $this;
+    }
+
+    public function getPerformedBy(): ?string
+    {
+        return $this->performedBy;
+    }
+
+    public function setPerformedBy(?string $performedBy): self
+    {
+        $this->performedBy = $performedBy;
 
         return $this;
     }

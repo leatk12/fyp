@@ -24,6 +24,14 @@ class IndependentAgeActionType extends AbstractType
                 'input' => 'datetime_immutable',
                 'label' => 'Date',
             ])
+            ->add('performedBy', ChoiceType::class, [
+                'label' => 'Appointment performed by',
+                'choices' => IndependentAgeAction::PERFORMED_BY_CHOICES,
+                'placeholder' => 'Not recorded',
+                'required' => false,
+                'expanded' => false,
+                'multiple' => false,
+            ])
             ->add('actionLocation', ChoiceType::class, [
                 'label' => 'Where was the action performed?',
                 'choices' => IndependentAgeAction::ACTION_LOCATION_CHOICES,
