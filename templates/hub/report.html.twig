@@ -1,0 +1,489 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Hub Monitoring — Report{% endblock %}
+
+{% block stylesheets %}
+    {{ parent() }}
+
+    <style>
+        .report-table td {
+            text-align: right;
+        }
+
+        .report-section {
+            scroll-margin-top: 20px;
+        }
+
+        @media print {
+            .navbar,
+            .offcanvas,
+            .offcanvas-backdrop,
+            .offcanvas-btn,
+            .report-controls,
+            .report-navigation {
+                display: none !important;
+            }
+
+            .container {
+                max-width: 100% !important;
+            }
+
+            .table-responsive {
+                overflow: visible !important;
+            }
+
+            .report-table tr {
+                break-inside: avoid;
+            }
+
+            .report-table thead {
+                display: table-header-group;
+            }
+
+            .report-table tfoot {
+                display: table-row-group;
+            }
+
+            h2 {
+                break-after: avoid;
+            }
+        }
+    </style>
+{% endblock %}
+
+{% block body %}
+    <div class="d-flex flex-wrap justify-content-between
+                align-items-center gap-2 mb-3">
+        <h1 class="h2 mb-0">Hub Monitoring report</h1>
+
+        <div class="report-navigation d-flex gap-2">
+            <a href="{{ path('app_hub_index') }}"
+               class="btn btn-outline-secondary">
+                Back to records
+            </a>
+
+            {% if report is not null %}
+                <button type="button"
+                        class="btn btn-outline-primary"
+                        onclick="window.print()">
+                    Print / save PDF
+                </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <form method="get"
+          action="{{ path('app_hub_report') }}"
+          class="report-controls card mb-4">
+        <div class="card-body row g-3 align-items-end">
+            <div class="col-md-4">
+                <label for="hub-report-start" class="form-label">
+                    Start date
+                </label>
+
+                <input id="hub-report-start"
+                       name="start"
+                       type="date"
+                       value="{{ startText }}"
+                       class="form-control"
+                       required>
+            </div>
+
+            <div class="col-md-4">
+                <label for="hub-report-end" class="form-label">
+                    End date
+                </label>
+
+                <input id="hub-report-end"
+                       name="end"
+                       type="date"
+                       value="{{ endText }}"
+                       class="form-control"
+                       required>
+            </div>
+
+            <div class="col-md-4">
+                <button class="btn btn-primary" type="submit">
+                    Generate report
+                </button>
+            </div>
+        </div>
+    </form>
+
+    {% if errors|length > 0 %}
+        <div class="alert alert-danger" role="alert">
+            <ul class="mb-0">
+                {% for error in errors %}
+                    <li>{{ error }}</li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+
+    {% if report is not null %}
+        {% set cohorts = {
+            registrations: 'New registrations',
+            actions: 'Actions',
+            people: 'Unique people supported'
+        } %}
+
+        <p>
+            <strong>Period:</strong>
+            {{ start|date('d/m/Y') }} to {{ end|date('d/m/Y') }}
+            — both dates included.
+        </p>
+
+        <p class="small text-muted">
+            Generated
+            {{ generatedAt|date('d/m/Y H:i', 'Europe/London') }}
+            (UK time).
+        </p>
+
+        <div class="row g-3 mb-4">
+            {% set cards = {
+                'New registrations': report.registrations,
+                'Actions performed': report.actions,
+                'Unique people supported': report.people,
+                'Numeric outcome total': report.numericTotal
+            } %}
+
+            {% for label, value in cards %}
+                <div class="col-sm-6 col-lg-3">
+                    <div class="card h-100">
+                        <div class="card-body">
+                            <h2 class="h6 text-muted">{{ label }}</h2>
+                            <div class="h3 mb-0">{{ value }}</div>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+
+        <div class="card mb-4">
+            <div class="card-body">
+                <h2 class="h5">How to read this report</h2>
+
+                <ul class="mb-0">
+                    <li>
+                        New registrations use the registration date saved
+                        on the form.
+                    </li>
+                    <li>
+                        Actions and numeric outcomes use the action date,
+                        including actions for clients registered before
+                        this period.
+                    </li>
+                    <li>
+                        Unique people supported counts each Hub registration
+                        record with at least one action in the period once.
+                        A new registration without an action is included
+                        only in new registrations.
+                    </li>
+                    <li>
+                        Demographics use the answers currently saved on
+                        each registration. Age is the saved age.
+                    </li>
+                    <li>
+                        Missing answers are included as separate rows.
+                        Matching totals confirm counting consistency,
+                        not completeness of answers.
+                    </li>
+                    <li>
+                        Multiple selections can make row sums exceed the
+                        headline total. Reconciled totals count each
+                        registration, action or supported person once.
+                    </li>
+                    <li>
+                        The numeric outcome total adds values as entered,
+                        including zero and negative values. Hub actions
+                        have no Income/Savings classification or
+                        specified currency.
+                    </li>
+                    <li>
+                        A positive numeric outcome means a saved value
+                        greater than zero. Blank, zero and negative values
+                        are shown separately; these counts do not establish
+                        whether a financial benefit was achieved.
+                    </li>
+                    <li>
+                        Reports reflect records and actions currently held
+                        in the system. Ward values outside the current
+                        choices are labelled as other recorded values
+                        for review.
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <h2 class="h4">Numeric outcome recording</h2>
+
+        <div class="table-responsive mb-4">
+            <table class="table table-sm table-bordered report-table">
+                <thead class="table-light">
+                <tr>
+                    <th scope="col">Outcome status</th>
+                    <th scope="col">Actions</th>
+                </tr>
+                </thead>
+
+                <tbody>
+                <tr>
+                    <th scope="row">
+                        Positive numeric outcome (greater than zero)
+                    </th>
+                    <td>{{ report.positiveCount }}</td>
+                </tr>
+                <tr>
+                    <th scope="row">
+                        Zero or negative numeric outcome
+                    </th>
+                    <td>{{ report.nonPositiveCount }}</td>
+                </tr>
+                <tr>
+                    <th scope="row">No numeric outcome entered</th>
+                    <td>{{ report.blankCount }}</td>
+                </tr>
+                </tbody>
+
+                <tfoot>
+                {% set outcomeTotal =
+                    report.positiveCount
+                    + report.nonPositiveCount
+                    + report.blankCount
+                %}
+
+                <tr class="table-light fw-bold">
+                    <th scope="row">Total actions</th>
+                    <td>{{ outcomeTotal }}</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">
+                        Difference from headline action count
+                    </th>
+                    <td class="{{ outcomeTotal == report.actions
+                    ? 'table-success'
+                    : 'table-danger' }}">
+                        {{ outcomeTotal - report.actions }}
+                    </td>
+                </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <h2 class="h3">Category totals check</h2>
+
+        <p>
+            Every category should account for
+            {{ report.registrations }} new registrations,
+            {{ report.actions }} actions and
+            {{ report.people }} unique people supported.
+            Each column is checked separately.
+        </p>
+
+        <div class="alert {{ report.mismatchCount > 0
+        ? 'alert-danger'
+        : 'alert-success' }}"
+             role="status">
+            {% if report.mismatchCount > 0 %}
+                {{ report.mismatchCount }} category/categories have a
+                discrepancy. Review the highlighted counts.
+            {% else %}
+                All category totals match their headline totals.
+            {% endif %}
+        </div>
+
+        <div class="table-responsive mb-4">
+            <table class="table table-sm table-bordered report-table">
+                <thead class="table-light">
+                <tr>
+                    <th scope="col">Category</th>
+
+                    {% for label in cohorts %}
+                        <th scope="col">{{ label }}</th>
+                    {% endfor %}
+
+                    <th scope="col">Result</th>
+                </tr>
+                </thead>
+
+                <tbody>
+                {% for section in report.sections %}
+                    <tr>
+                        <th scope="row">
+                            <a href="#hub-report-category-{{ loop.index }}">
+                                {{ section.title }}
+                            </a>
+                        </th>
+
+                        {% for key, label in cohorts %}
+                            {% set check = attribute(section.checks, key) %}
+
+                            <td class="{{ check.mismatch
+                            ? 'table-danger'
+                            : '' }}">
+                                {{ check.actual }} / {{ check.expected }}
+
+                                {% if check.mismatch %}
+                                    <div class="small fw-bold">
+                                        Difference:
+                                        {{ check.difference > 0 ? '+' : '' }}{{ check.difference }}
+                                    </div>
+                                {% endif %}
+                            </td>
+                        {% endfor %}
+
+                        <td class="{{ section.hasMismatch
+                        ? 'table-danger'
+                        : 'table-success' }}">
+                            {{ section.hasMismatch
+                            ? 'Mismatch'
+                            : 'Matches' }}
+                        </td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <p class="small text-muted">
+            Summary cells show counted / expected.
+            Multiple-selection categories use reconciled totals.
+        </p>
+
+        <h2 class="h3">Demographic and monitoring breakdowns</h2>
+
+        {% for section in report.sections %}
+            <section id="hub-report-category-{{ loop.index }}"
+                     class="report-section mb-4">
+                <h2 class="h5">{{ section.title }}</h2>
+
+                {% if section.multiple %}
+                    <p class="small text-muted">
+                        Multiple selections are allowed. Additional selections
+                        are subtracted from the sum of rows to count each
+                        registration, action or person once.
+                        An empty answer means no selection was recorded.
+                    </p>
+                {% endif %}
+
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered report-table">
+                        <thead class="table-light">
+                        <tr>
+                            <th scope="col">Category</th>
+
+                            {% for label in cohorts %}
+                                <th scope="col">{{ label }}</th>
+                            {% endfor %}
+                        </tr>
+                        </thead>
+
+                        <tbody>
+                        {% for label, counts in section.rows %}
+                            <tr>
+                                <th scope="row" class="fw-normal">
+                                    {{ label }}
+                                </th>
+
+                                {% for key, heading in cohorts %}
+                                    <td>{{ attribute(counts, key) }}</td>
+                                {% endfor %}
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+
+                        <tfoot>
+                        <tr class="table-light fw-bold">
+                            <th scope="row">
+                                {{ section.multiple
+                                ? 'Total selections (sum of rows)'
+                                : 'Total (sum of rows)' }}
+                            </th>
+
+                            {% for key, label in cohorts %}
+                                <td>
+                                    {{ attribute(section.rowTotals, key) }}
+                                </td>
+                            {% endfor %}
+                        </tr>
+
+                        {% if section.multiple %}
+                            <tr>
+                                <th scope="row">
+                                    Additional selections beyond the first
+                                </th>
+
+                                {% for key, label in cohorts %}
+                                    <td>
+                                        {{ attribute(
+                                            section.additionalSelections,
+                                            key
+                                        ) }}
+                                    </td>
+                                {% endfor %}
+                            </tr>
+
+                            <tr class="table-light fw-bold">
+                                <th scope="row">
+                                    Reconciled total (each counted once)
+                                </th>
+
+                                {% for key, label in cohorts %}
+                                    <td>
+                                        {{ attribute(
+                                            section.reconciledTotals,
+                                            key
+                                        ) }}
+                                    </td>
+                                {% endfor %}
+                            </tr>
+                        {% endif %}
+
+                        <tr>
+                            <th scope="row">
+                                Expected from headline totals
+                            </th>
+
+                            {% for key, label in cohorts %}
+                                <td>
+                                    {{ attribute(
+                                        section.checks,
+                                        key
+                                    ).expected }}
+                                </td>
+                            {% endfor %}
+                        </tr>
+
+                        <tr>
+                            <th scope="row">
+                                Difference (counted minus expected)
+                            </th>
+
+                            {% for key, label in cohorts %}
+                                {% set check =
+                                    attribute(section.checks, key)
+                                %}
+
+                                <td class="{{ check.mismatch
+                                ? 'table-danger'
+                                : 'table-success' }}">
+                                    <strong>
+                                        {{ check.difference > 0 ? '+' : '' }}{{ check.difference }}
+                                    </strong>
+
+                                    <div class="small">
+                                        {{ check.mismatch
+                                        ? 'Mismatch'
+                                        : 'Matches' }}
+                                    </div>
+                                </td>
+                            {% endfor %}
+                        </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </section>
+        {% endfor %}
+    {% endif %}
+{% endblock %}
