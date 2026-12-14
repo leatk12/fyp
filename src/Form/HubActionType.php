@@ -6,10 +6,19 @@ use App\Entity\HubAction;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type as T;
 use Symfony\Component\Form\FormBuilderInterface;
+use Symfony\Component\Form\FormEvent;
+use Symfony\Component\Form\FormEvents;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 class HubActionType extends AbstractType
 {
+    private const PERFORMED_BY_CHOICES = [
+        'Susan' => 'Susan',
+        'Lea' => 'Lea',
+        'Volunteer' => 'Volunteer',
+        'Other' => 'Other',
+    ];
+
     public function buildForm(
         FormBuilderInterface $builder,
         array $options
@@ -20,14 +29,13 @@ class HubActionType extends AbstractType
                 'input' => 'datetime_immutable',
                 'label' => 'Date',
             ])
-            ->add('performedBy', T\TextType::class, [
+            ->add('performedBy', T\ChoiceType::class, [
                 'label' => 'Appointment performed by',
+                'choices' => self::PERFORMED_BY_CHOICES,
+                'placeholder' => 'Not recorded',
                 'required' => false,
-                'help' => 'Name of the staff member or volunteer who carried out the appointment.',
-                'attr' => [
-                    'maxlength' => 255,
-                    'placeholder' => 'Enter their name',
-                ],
+                'expanded' => false,
+                'multiple' => false,
             ])
             ->add('actionLocation', T\ChoiceType::class, [
                 'label' => 'Where was the action performed?',
@@ -55,6 +63,55 @@ class HubActionType extends AbstractType
                 'input' => 'string',
                 'scale' => 2,
             ]);
+
+        /*
+         * Preserve names entered before this field became a dropdown.
+         * New actions offer only the four standard choices.
+         */
+        $builder->addEventListener(
+            FormEvents::PRE_SET_DATA,
+            static function (FormEvent $event): void {
+                $action = $event->getData();
+
+                if (!$action instanceof HubAction) {
+                    return;
+                }
+
+                $currentValue = $action->performedBy;
+
+                if (
+                    $currentValue === null
+                    || $currentValue === ''
+                    || in_array(
+                        $currentValue,
+                        self::PERFORMED_BY_CHOICES,
+                        true
+                    )
+                ) {
+                    return;
+                }
+
+                $choices = self::PERFORMED_BY_CHOICES;
+
+                $choices[
+                'Previously recorded: ' . $currentValue
+                ] = $currentValue;
+
+                $event->getForm()->add(
+                    'performedBy',
+                    T\ChoiceType::class,
+                    [
+                        'label' => 'Appointment performed by',
+                        'choices' => $choices,
+                        'placeholder' => 'Not recorded',
+                        'required' => false,
+                        'expanded' => false,
+                        'multiple' => false,
+                        'help' => 'This action contains a previously entered name. You can retain it or select one of the standard options.',
+                    ]
+                );
+            }
+        );
     }
 
     public function configureOptions(OptionsResolver $resolver): void
